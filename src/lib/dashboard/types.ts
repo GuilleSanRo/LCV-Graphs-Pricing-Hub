@@ -36,6 +36,8 @@ export interface Row {
   monthlyPayment: number | null;
   deposit: number | null;
   contractMonths: number | null;
+  po: number | null;
+  rvEstimated: number | null;
   discount: number | null;
   financeDiscount: number | null;
   equipment: number | null;

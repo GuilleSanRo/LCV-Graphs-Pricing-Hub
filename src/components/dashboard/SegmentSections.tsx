@@ -31,6 +31,8 @@ interface CardModel {
   maxFinDsc: number | null;
   eq: number | null;
   eqMp: number | null;
+  po: number | null;
+  rvEstimated: number | null;
 }
 
 function MinAvgMaxBarChart({ min, avg, max, scaleMin, scaleMax, isPercent, onlyAvg = false }: { min: number | null; avg: number | null; max: number | null; scaleMin?: number | null; scaleMax?: number | null; isPercent?: boolean; startFrom?: number; onlyAvg?: boolean }) {
@@ -171,6 +173,9 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
             return r.monthlyPayment + ((r.deposit || 0) - (r.equipment || 0)) / (r.contractMonths || 60);
           }).filter((x): x is number => x !== null);
 
+          const poVals = rs.map((r) => r.po).filter((x): x is number => x !== null);
+          const rvVals = rs.map((r) => r.rvEstimated).filter((x): x is number => x !== null);
+
           return {
             make: rs[0].make,
             modelMarket: rs[0].modelMarket,
@@ -190,6 +195,8 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
             minFinDsc: finDscVals.length ? Math.min(...finDscVals) : null,
             maxFinDsc: finDscVals.length ? Math.max(...finDscVals) : null,
             eq: mean(rs.map((r) => r.equipment)),
+            po: poVals.length ? mean(poVals) : null,
+            rvEstimated: rvVals.length ? mean(rvVals) : null,
           };
         });
         sortCardsByBrand(cards);
@@ -445,6 +452,16 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
                     </div>
 
                     <MonthlyPaymentBarChart mp={c.mp} eqMp={c.eqMp} maxScale={maxEqMpInSegment * 1.15} rank={rank} />
+                    {c.finance === "Balloon Finance" && c.po !== null && (
+                      <div className="mt-1 text-[10px] font-semibold text-foreground">
+                        PO: {Math.round(c.po).toLocaleString()}€
+                      </div>
+                    )}
+                    {c.finance === "Leasing" && c.rvEstimated !== null && (
+                      <div className="mt-1 text-[10px] font-semibold text-foreground">
+                        RV: {Math.round(c.rvEstimated).toLocaleString()}€
+                      </div>
+                    )}
                   </div>
 
                   <span

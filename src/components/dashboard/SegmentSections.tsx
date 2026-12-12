@@ -35,7 +35,7 @@ interface CardModel {
   rvEstimated: number | null;
 }
 
-function MinAvgMaxBarChart({ min, avg, max, scaleMin, scaleMax, isPercent, onlyAvg = false }: { min: number | null; avg: number | null; max: number | null; scaleMin?: number | null; scaleMax?: number | null; isPercent?: boolean; startFrom?: number; onlyAvg?: boolean }) {
+function MinAvgMaxBarChart({ min, avg, max, scaleMin, scaleMax, isPercent, onlyAvg = false, rank }: { min: number | null; avg: number | null; max: number | null; scaleMin?: number | null; scaleMax?: number | null; isPercent?: boolean; startFrom?: number; onlyAvg?: boolean; rank?: number }) {
   if (min === null || avg === null || max === null) {
     return <div className="h-24 rounded bg-muted/20" />;
   }
@@ -51,6 +51,7 @@ function MinAvgMaxBarChart({ min, avg, max, scaleMin, scaleMax, isPercent, onlyA
   };
 
   const fmt = (v: number) => isPercent ? `${Math.round(v * 100)} %` : Math.round(v).toLocaleString();
+  const avgColor = rank === 1 ? "#d4af37" : rank === 2 ? "#c0c0c0" : "#4a90e2";
 
   if (onlyAvg) {
     return (
@@ -58,7 +59,7 @@ function MinAvgMaxBarChart({ min, avg, max, scaleMin, scaleMax, isPercent, onlyA
         {/* Avg Bar (Transaction Price) - Only visible bar */}
         <div className="flex h-full w-[85%] flex-col items-center justify-end">
           <span className="mb-1 text-[12px] font-bold text-foreground leading-none">{fmt(avg)}</span>
-          <div className="w-full border border-[#4a90e2] bg-[#4a90e2]" style={{ height: `${getHeight(avg)}%` }} />
+          <div className="w-full border" style={{ height: `${getHeight(avg)}%`, backgroundColor: avgColor, borderColor: avgColor }} />
         </div>
       </div>
     );
@@ -74,7 +75,7 @@ function MinAvgMaxBarChart({ min, avg, max, scaleMin, scaleMax, isPercent, onlyA
       {/* Avg Bar (Transaction Price) */}
       <div className="flex h-full flex-1 flex-col items-center justify-end">
         <span className="mb-1 text-[8px] font-bold text-foreground">{fmt(avg)}</span>
-        <div className="w-full border border-[#4a90e2] bg-[#4a90e2]" style={{ height: `${getHeight(avg)}%` }} />
+        <div className="w-full border" style={{ height: `${getHeight(avg)}%`, backgroundColor: avgColor, borderColor: avgColor }} />
       </div>
       {/* Max Bar */}
       <div className="flex h-full flex-1 flex-col items-center justify-end">
@@ -205,6 +206,11 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
         const validMps = Array.from(new Set(cards.map(c => c.mp).filter((x): x is number => x !== null))).sort((a, b) => a - b);
         const lowestMp = validMps[0] ?? null;
         const secondLowestMp = validMps[1] ?? null;
+
+        // Compute TP ranks for the segment
+        const validTps = Array.from(new Set(cards.map(c => c.tp).filter((x): x is number => x !== null))).sort((a, b) => a - b);
+        const lowestTp = validTps[0] ?? null;
+        const secondLowestTp = validTps[1] ?? null;
         
         // Compute max scale for the segment's MP chart
         const maxEqMpInSegment = Math.max(
@@ -238,7 +244,7 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
         const refTpVal = refRows.length ? mean(refRows.map((r) => r.transactionPrice)) : null;
         const refDscVal = refRows.length ? mean(refRows.map((r) => r.discount)) : null;
 
-        return { segment, cards, p25, p75, lowestMp, secondLowestMp, maxEqMpInSegment, segmentRef, refTpVal, refDscVal, segMinTp, segMaxTp, segMinDsc, segMaxDsc, segMinFinDsc, segMaxFinDsc };
+        return { segment, cards, p25, p75, lowestMp, secondLowestMp, lowestTp, secondLowestTp, maxEqMpInSegment, segmentRef, refTpVal, refDscVal, segMinTp, segMaxTp, segMinDsc, segMaxDsc, segMinFinDsc, segMaxFinDsc };
       });
   }, [rows, references, refMode]);
 
@@ -267,7 +273,7 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
         </div>
       </div>
 
-      {sections.map(({ segment, cards, segmentRef, refTpVal, segMinTp, segMaxTp }) => (
+      {sections.map(({ segment, cards, segmentRef, refTpVal, segMinTp, segMaxTp, lowestTp, secondLowestTp }) => (
         <div key={`tp-${segment}`} className="mb-6">
           <div className="mb-2 flex items-center gap-3">
             <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">{segment}</h3>
@@ -281,6 +287,11 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
               const cardLabel = refMode === "model" ? c.model : c.modelMarket;
               const isBase = !!segmentRef && segmentRef.make === c.make && segmentRef.key === cardLabel;
               const gap = isBase ? null : gapPct(c.tp, refTpVal);
+              let tpRank = 3;
+              if (c.tp !== null) {
+                if (c.tp === lowestTp) tpRank = 1;
+                else if (c.tp === secondLowestTp) tpRank = 2;
+              }
               return (
                 <button
                   key={`${c.make}-${refMode === "model" ? c.model : c.modelMarket}`}
@@ -302,7 +313,7 @@ export function SegmentSections({ rows }: { rows: Row[] }) {
                       </div>
                     </div>
 
-                    <MinAvgMaxBarChart min={c.minTp} avg={c.tp} max={c.maxTp} scaleMin={segMinTp} scaleMax={segMaxTp} onlyAvg={onlyAvgTp} />
+                    <MinAvgMaxBarChart min={c.minTp} avg={c.tp} max={c.maxTp} scaleMin={segMinTp} scaleMax={segMaxTp} onlyAvg={onlyAvgTp} rank={tpRank} />
                   </div>
 
                   <div className="mt-2 flex flex-col items-center justify-center border-t border-border/40 pt-2 gap-1">
